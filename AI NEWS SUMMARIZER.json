@@ -1,0 +1,155 @@
+{
+  "name": "AI Daily Tech Newsletter Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [-200, 200],
+      "id": "trigger",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://machinelearningmastery.com/blog/feed"
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "id": "ml",
+      "name": "ML News Feed"
+    },
+    {
+      "parameters": {
+        "url": "https://research.google/blog/rss/"
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [0, 200],
+      "id": "ai",
+      "name": "AI / LLM News Feed"
+    },
+    {
+      "parameters": {
+        "url": "https://serpapi.com/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "engine", "value": "google_events" },
+            { "name": "q", "value": "AI Tech Events India" },
+            { "name": "hl", "value": "en" },
+            { "name": "gl", "value": "us" },
+            { "name": "api_key", "value": "YOUR_SERP_API_KEY" }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [0, 400],
+      "id": "events",
+      "name": "Fetch AI Events"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [200, 200],
+      "id": "merge",
+      "name": "Merge Data"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData"
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [400, 200],
+      "id": "aggregate",
+      "name": "Aggregate Data"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a daily AI newsletter from the following data:\n\n{{ $json.data }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are an AI newsletter assistant. Generate a clean, structured daily AI report with sections: AI News, Tech Updates, Events. Be concise and professional."
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [650, 200],
+      "id": "llm",
+      "name": "Generate Newsletter"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [650, 380],
+      "id": "gemini",
+      "name": "Gemini Model"
+    },
+    {
+      "parameters": {
+        "sendTo": "your-email@example.com",
+        "subject": "Daily AI Newsletter",
+        "emailType": "text",
+        "message": "={{ $json.text }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [900, 200],
+      "id": "gmail",
+      "name": "Send Email"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          { "node": "ML News Feed", "type": "main", "index": 0 },
+          { "node": "AI / LLM News Feed", "type": "main", "index": 0 },
+          { "node": "Fetch AI Events", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "ML News Feed": {
+      "main": [[{ "node": "Merge Data", "type": "main", "index": 0 }]]
+    },
+    "AI / LLM News Feed": {
+      "main": [[{ "node": "Merge Data", "type": "main", "index": 1 }]]
+    },
+    "Fetch AI Events": {
+      "main": [[{ "node": "Merge Data", "type": "main", "index": 2 }]]
+    },
+    "Merge Data": {
+      "main": [[{ "node": "Aggregate Data", "type": "main", "index": 0 }]]
+    },
+    "Aggregate Data": {
+      "main": [[{ "node": "Generate Newsletter", "type": "main", "index": 0 }]]
+    },
+    "Gemini Model": {
+      "ai_languageModel": [
+        [{ "node": "Generate Newsletter", "type": "ai_languageModel", "index": 0 }]
+      ]
+    },
+    "Generate Newsletter": {
+      "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false
+}
